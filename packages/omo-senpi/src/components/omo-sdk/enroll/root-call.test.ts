@@ -146,6 +146,67 @@ describe("devices.enroll on the root", () => {
     expect(reads).toBe(0)
   })
 
+  describe("under an agent-session marker (5.1)", () => {
+    const marked = (extra: Partial<Omit<EnrollPorts, "origin">> = {}, reads = { count: 0 }) =>
+      createOmoSdk({
+        env: { OMO_SERVICE_API_URL: ORIGIN, PI_CODING_AGENT: "1" },
+        ports: {
+          desktopLaunch: () => false,
+          enroll: { ...ports, ...extra },
+          credentialStore: {
+            read: async () => {
+              reads.count += 1
+              return null
+            },
+          },
+        },
+      })
+
+    test("#given via invite #when enrolled #then sender_not_allowed with reason agent_marker, and no box, mint or store is touched", async () => {
+      const box = new Box("Linux")
+      const reads = { count: 0 }
+      let mints = 0
+      const answer = await marked(
+        {
+          mintInvite: async () => {
+            mints += 1
+            return { kind: "refused", code: "invites_off" }
+          },
+        },
+        reads,
+      ).devices.enroll({ target: box, via: "invite" })
+      expect(answer).toMatchObject({
+        kind: "error",
+        error: { code: "sender_not_allowed", details: { reason: "agent_marker" } },
+      })
+      expect(box.drivenAs).toEqual([])
+      expect({ mints, reads: reads.count }).toEqual({ mints: 0, reads: 0 })
+    })
+
+    test("#given a revoke #when called #then sender_not_allowed with reason agent_marker and the store is never read", async () => {
+      const reads = { count: 0 }
+      const answer = await marked({}, reads).devices.revoke({ device: "dev-2", confirm_name: "desktop" })
+      expect(answer).toMatchObject({
+        kind: "error",
+        error: { code: "sender_not_allowed", details: { reason: "agent_marker" } },
+      })
+      expect(reads.count).toBe(0)
+    })
+
+    test("#given the code route #when enrolled #then it is not gated: the box is driven as without a marker", async () => {
+      const box = new Box("Linux")
+      const answer = await marked().devices.enroll({ target: box, onUserCode: () => undefined })
+      expect(answer).toMatchObject({ kind: "ok", value: { device: { id: "dev-box" } } })
+      expect(box.drivenAs.length).toBeGreaterThan(0)
+    })
+  })
+
+  test("#given no agent-session marker #when enrolled via invite #then the box is driven", async () => {
+    const box = new Box("Linux")
+    await sdk().devices.enroll({ target: box, via: "invite" })
+    expect(box.drivenAs.length).toBeGreaterThan(0)
+  })
+
   test("#given an ssh destination #when the package's sshTarget builds it #then the enroll runtime file answers a target named by its host", async () => {
     const answer = await sshTarget({ host: "target.example.test", user: "enroller" })
     if (answer.kind !== "ok") throw new Error(`expected a target, got ${JSON.stringify(answer)}`)

@@ -4,11 +4,12 @@ import { launcherSignInProcess } from "../account/sign-in-process"
 import { createConfigApi } from "../config"
 import { homedir } from "node:os"
 import { deviceServiceStateDir, deviceServiceStateDirIn } from "@oh-my-opencode/device-service-core/state-dir"
-import type { CallOptions } from "../contract"
+import type { CallOptions, OmoFailure } from "../contract"
 import { OMO_CODE_REGISTRY } from "../contract/codes"
 import { createDeviceServiceApi, type DeviceServiceApi, type DeviceServiceStatusPort } from "../device-service"
 import { createDevicesApi, type DeviceListing } from "../devices"
 import type { EnrollPorts } from "../enroll"
+import { agentMarkerSet } from "../terminal-check/agent-marker"
 import type { UnexpectedPort } from "../unexpected-port"
 import { type EnrollRuntime, enrollRuntime } from "./enroll-runtime-file"
 import type { RuntimeFileLoaders } from "./runtime-file"
@@ -69,14 +70,33 @@ function answeredInTime<T>(read: () => Promise<T>): (input?: unknown, options?: 
   }
 }
 
+// A1d's agent-session gate (security design 5.1, the markers terminal-check/hosts.ts names): a call a person must make
+// is refused when it runs under an agent-session marker, before any file loads or port is touched (#15631, r3 ruling).
+const agentSession = (env: Env): OmoFailure | undefined =>
+  agentMarkerSet(env)
+    ? {
+        kind: "error",
+        error: {
+          code: "sender_not_allowed",
+          message: "This call is a person's decision and is refused inside an agent session.",
+          next_action: OMO_CODE_REGISTRY.sender_not_allowed.next_action,
+          details: { reason: "agent_marker" },
+        },
+      }
+    : undefined
+
 // devices.enroll answers the root's shape: the enrolled device, or a refusal whose code is enroll's own, with the step it
 // stopped at and every step's receipt in details. The codes go to the caller's callback in the root's field names. The
 // enroll body is its own runtime file: a file that cannot load answers the loader's refusal before anything is reached.
 function devicesEnroll(
   load: ReturnType<typeof enrollRuntime>,
   ports: (defaults: Pick<EnrollRuntime, "defaultEnrollPorts">) => EnrollPorts,
+  env: Env,
 ): MemberOf<"devices.enroll"> {
   return async (input, options = {}) => {
+    // The invite route signs a machine in with no person approving a code, so a person must make the call.
+    const gated = input.via === "invite" ? agentSession(env) : undefined
+    if (gated !== undefined) return gated
     const { onUserCode } = input
     if (input.via !== "invite" && onUserCode === undefined)
       return {
@@ -170,6 +190,7 @@ export function shippedNamespaces(options: {
         }),
         ...options.enrollPorts,
       }),
+    options.env,
   )
   const config = createConfigApi({ cwd: options.cwd, env: options.env })
   return {
@@ -181,6 +202,8 @@ export function shippedNamespaces(options: {
       "devices.enroll": enroll,
       "devices.rename": devices.rename,
       "devices.revoke": async (input) => {
+        const gated = agentSession(options.env)
+        if (gated !== undefined) return gated
         const loaded = await loadEnroll()
         return "kind" in loaded ? loaded : loaded.devicesRevoke(options.access)(input)
       },

@@ -97,6 +97,8 @@ export function scenarioSetup(scenario: TableScenario, options: SetupOptions = {
       OMO_SERVICE_API_URL: "https://accounts.example.test",
       OMO_CODING_AGENT_DIR: agentDir,
       OMO_DEVICE_SERVICE_STATE_DIR: deviceService.stateDir,
+      // A scenario run inside an agent session states the 5.1 marker through the `process` given's `terminal`.
+      ...(recorder.given("process")["terminal"] === "agent_marker" ? { PI_CODING_AGENT: "1" } : {}),
     },
     cwd: home,
     home,
