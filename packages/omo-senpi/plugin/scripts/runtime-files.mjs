@@ -48,10 +48,7 @@ export const SDK_RUNTIME_FILES = [
     // 636,011 with #14937 on train 13 d79c97fd50: 0 B own (#15609 owns the devices path; #14937 changes no root input).
     // 635,866 at omo train 2026-11-29 train 14, measured at the train head: #15529 (shared home resolver) -145 B;
     // #14937, #15649 and #15656 add 0 B to the root.
-    // 636,468 with #15280 (threads.resume, contract row 30): +602 B over train 14's 635,866, contract only (the call
-    // spec, its principal-matrix line, answer kind and cancellation entry, the member, root/wait-signal.ts); SDK
-    // owner's approval.
-    ceiling: 636_468,
+    ceiling: 635_866,
     staticSet: "omo-sdk-static-modules.json",
     packages: ["jsonc-parser", "typebox", "zod"],
   },
@@ -87,9 +84,7 @@ export const SDK_RUNTIME_FILES = [
     // 288,705 at omo train 2026-11-29 train 14, measured at the train head: #14937's row (+5,364 B: thread/sdk-send.ts
     // +7,201 new, thread/tools/reply-target.ts +889 new, thread/tools/reply-permission.ts +700 new, offset by
     // sdk-core/send.ts -750; no newly bundled package; LEAD-accepted) plus +65 B #15529 (shared home resolver, ruled).
-    // 292,886 with #15280: +4,181 B over train 14's 288,705, the resume core in the lazy file (thread/control/resume.ts
-    // and the engine-turn-cap next_action beside the hold's); SDK owner's approval.
-    ceiling: 292_886,
+    ceiling: 288_705,
     staticSet: "omo-sdk-threads-static-modules.json",
     packages: ["typebox"],
   },
