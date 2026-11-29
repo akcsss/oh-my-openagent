@@ -1478,6 +1478,7 @@
     "packages/omo-senpi/src/components/omo-sdk/root/thread-runtime-file.ts",
     "packages/omo-senpi/src/components/omo-sdk/root/threads.ts",
     "packages/omo-senpi/src/components/omo-sdk/runtime-stamp.ts",
+    "packages/omo-senpi/src/components/omo-sdk/terminal-check/agent-marker.ts",
     "packages/omo-senpi/src/components/omo-sdk/thread-assembly.ts",
     "packages/omo-senpi/src/components/omo-sdk/unexpected-port.ts",
     "packages/omo-senpi/src/components/onboarding/claim-owner.ts",

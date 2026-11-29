@@ -55,17 +55,19 @@ export const SDK_RUNTIME_FILES = [
     // 639,677 with the account view's device listing shared with enroll (#15572's audits): 639,665 -> 639,677, +12 B,
     // measured: account.devices reads through account/index.ts liveDevices, the one listing reader enroll.js also uses;
     // the revoked read it adds is enroll's alone and stays out of the root.
-    // 642,134 with enroll by device invite and devices.revoke declared on the root (#15631): 639,677 -> 642,134, +2,457 B,
-    // measured on dev 4633b341c2 (#15572 merged) (same worktree, bun 1.4.4, node 24.22.0; the base rebuilds to 639,677). Per input
-    // from the build metafile (pre-minify, +2,745 B in all, measured on 9230de10b6 with the same sources): declaration
-    // +2,075 B (contract/codes.ts +1,429, ten registry codes with their next_action text; contract/inputs/account.ts +67, the
-    // `via` field; root/shipped.ts +496, devices.enroll's route branch and missing-callback refusal and the devices.revoke
-    // member stub; root/enroll-runtime-file.ts +83, the loader's devicesRevoke check); other +670 B (service-auth protocol.ts
-    // -1,797 and refusal-guidance.ts +2,302, the same refusal list moved out with the five invite refusal codes it now knows
-    // and ApiRefusal's reason and retryAfterSeconds; protocol-request.ts +93, reading a refusal's typed reason; access.ts
-    // +72, withSigningKey). The invite code and devices.revoke's serving are in the enroll row only; account/index.ts
-    // revokeListed is enroll's alone.
-    ceiling: 642_134,
+    // 643,016 with enroll by device invite, devices.revoke declared on the root, and #15631's security conditions and
+    // staging fixes: 639,677 -> 643,016, +3,339 B, measured on dev c52c0fb795 (same worktree, bun 1.4.4, node 24.22.0; the base
+    // rebuilds to 639,677). Per input from the build metafile (pre-minify, +3,796 B in all): declaration +2,892 B
+    // (contract/codes.ts +1,648, eleven registry codes with their next_action text and relay_requires_paid_plan's devices
+    // namespace; contract/inputs/account.ts +67, the `via` field; root/shipped.ts +942, devices.enroll's route branch and
+    // missing-callback refusal, the devices.revoke member stub and the people-only gate on both; principal-matrix/account.ts
+    // +152, the two cells' gate notes; root/enroll-runtime-file.ts +83, the loader's devicesRevoke check); other +904 B
+    // (service-auth protocol.ts -1,797 and refusal-guidance.ts +2,302, the same refusal list moved out with the five invite
+    // refusal codes it now knows and ApiRefusal's reason and retryAfterSeconds; terminal-check/agent-marker.ts +128, A1d's
+    // marker list as a leaf so the root carries no host table; root/assemble.ts +106, KEPT_AT keeping devices.enroll's target
+    // by identity; protocol-request.ts +93; access.ts +72, withSigningKey). The invite code and devices.revoke's serving are
+    // in the enroll row only; account/index.ts revokeListed is enroll's alone.
+    ceiling: 643_016,
     staticSet: "omo-sdk-static-modules.json",
     packages: ["jsonc-parser", "typebox", "zod"],
   },
@@ -107,14 +109,14 @@ export const SDK_RUNTIME_FILES = [
     // 276,505 with #15572's audits satisfied: 275,562 -> 276,505, +943 B, measured: the ssh adapter spawns through
     // node:child_process with windowsHide (no Bun.spawn), and the device reads go through the account view
     // (account/index.ts, which brings account/sign-in.ts) instead of importing the account service's listing.
-    // 302,113 with the invite route and devices.revoke's serving (#15631): 276,505 -> 302,113, +25,608 B, measured on
-    // dev 4633b341c2 (#15572 merged) (same worktree, bun 1.4.4, node 24.22.0; the base rebuilds to 276,505): the target's invite
-    // steps and the mint port (enroll/invite-sign-in.ts, events.ts, target-session.ts, code-sign-in.ts split from
-    // index.ts), the mint client and its wire rules (service-auth/device-invite-mint.ts, device-invite.ts, its bearer
-    // through memory-core's syncRequestHeaders), the shared refusal guidance, devices/revoke.ts with the account view's
-    // revokeListed and the address core's device resolver it runs (thread-address-core device, name, parse, refusals), and
-    // the code registry its answers read (contract/codes.ts).
-    ceiling: 302_113,
+    // 303,688 with the invite route and devices.revoke's serving (#15631): 276,505 -> 303,688, +27,183 B, measured on
+    // dev c52c0fb795 (same worktree, bun 1.4.4, node 24.22.0; the base rebuilds to 276,505): the target's invite steps and the
+    // mint port (enroll/invite-sign-in.ts, events.ts, target-session.ts, code-sign-in.ts split from index.ts), the mint
+    // client and its wire rules (service-auth/device-invite-mint.ts, device-invite.ts, its bearer through memory-core's
+    // syncRequestHeaders), the shared refusal guidance, devices/revoke.ts with the account view's revokeListed and the
+    // address core's device resolver it runs (thread-address-core device, name, parse, refusals), the code registry its
+    // answers read (contract/codes.ts), and read_back's stopped-state refusals with the device service's status read.
+    ceiling: 303_688,
     staticSet: "omo-sdk-enroll-static-modules.json",
     packages: ["zod"],
   },
