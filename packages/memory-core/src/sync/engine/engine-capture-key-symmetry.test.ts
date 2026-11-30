@@ -40,7 +40,36 @@ test(
     try {
       const server = new FakeSyncServer()
       const lines: string[] = []
-      const a = await makeDevice(server, "a", undefined, { log: (line) => lines.push(line) })
+      const events: string[] = []
+      const at = () => Math.round(performance.now() - started)
+      const ev = (what: string) => events.push(`${at()} ${what}`)
+      const a = await makeDevice(server, "a", (point) => ev(`point:${point}`), {
+        log: (line) => {
+          lines.push(line)
+          ev(`log:${line.slice(0, 60)}`)
+        },
+      })
+      const timed = (owner: Record<string, unknown>, label: string, names: readonly string[]) => {
+        for (const name of names) {
+          const original = owner[name]
+          if (typeof original !== "function") continue
+          owner[name] = async (...args: unknown[]) => {
+            const t0 = at()
+            try {
+              return await original.apply(owner, args)
+            } finally {
+              const took = at() - t0
+              if (took >= 100) ev(`${label}.${name} took=${took} from=${t0}`)
+            }
+          }
+        }
+      }
+      const repoOwner: Record<string, unknown> = a.repo as unknown as Record<string, unknown>
+      timed(repoOwner, "repo", Object.keys(repoOwner))
+      const storeOwner: Record<string, unknown> = a.store as unknown as Record<string, unknown>
+      timed(storeOwner, "store", Object.getOwnPropertyNames(Object.getPrototypeOf(a.store)).filter((n) => n !== "constructor"))
+      process.on("exit", () => undefined)
+      ;(globalThis as Record<string, unknown>).__diag15784 = events
       const b = await makeDevice(server, "b")
       devices.push(a, b)
       step("devices")
@@ -67,6 +96,8 @@ test(
       step("reads")
     } finally {
       console.log(`capture-key-symmetry steps: ${steps.join(" ")}`)
+      const diag = (globalThis as Record<string, unknown>).__diag15784
+      if (Array.isArray(diag)) console.log(`DIAG15784 ${diag.join(" | ")}`)
     }
   },
   GIT_TEST_TIMEOUT,
