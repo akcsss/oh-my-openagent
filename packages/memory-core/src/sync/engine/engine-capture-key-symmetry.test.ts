@@ -53,14 +53,14 @@ test(
         for (const name of names) {
           const original = owner[name]
           if (typeof original !== "function") continue
-          owner[name] = async (...args: unknown[]) => {
+          owner[name] = (...args: unknown[]) => {
             const t0 = at()
-            try {
-              return await original.apply(owner, args)
-            } finally {
+            const result: unknown = original.apply(owner, args)
+            if (!(result instanceof Promise)) return result
+            return result.finally(() => {
               const took = at() - t0
               if (took >= 100) ev(`${label}.${name} took=${took} from=${t0}`)
-            }
+            })
           }
         }
       }
