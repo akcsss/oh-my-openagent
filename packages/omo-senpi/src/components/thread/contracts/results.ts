@@ -548,6 +548,14 @@ export type ThreadHandOverResult =
     })
   | ThreadDataError
 
+/** `models`: the models this device runs, each id a `provider/id` thread_create and thread_set_model take. */
+export type ModelsResult =
+  | {
+      readonly kind: "ok"
+      readonly models: readonly { readonly id: string; readonly label?: string }[]
+    }
+  | ThreadDataError
+
 export type ThreadSetMetadataResult =
   (ThreadLedgerSpread & { readonly kind: "ok"; readonly thread: string }) | ThreadDataError
 
@@ -568,6 +576,7 @@ export type ThreadToolResult =
   | ThreadSetModelResult
   | ThreadSetReasoningResult
   | ThreadArchiveResult
+  | ModelsResult
   | import("./harnesses").HarnessesResult
 
 /** What a thread tool answers: every result above, and FAP `devices`, kept apart because its `devices` field is not thread_list's. */
