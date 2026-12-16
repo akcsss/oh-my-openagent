@@ -106,6 +106,7 @@ export function custodyLog(options: {
       wait,
       options.clock,
     )
+    if (written !== true) console.error(`[diag16623] lock wait ran out ${line.includes('"started"') ? "started" : "terminal"} t=${Date.now()}`)
     return written === true
   }
   const append = async (record: Omit<CustodyRecord, "id" | "at">): Promise<boolean> => {
@@ -113,13 +114,15 @@ export function custodyLog(options: {
     try {
       await mkdir(dir, { recursive: true, mode: 0o700 })
       return await attempt(line)
-    } catch {
+    } catch (error) {
+      console.error(`[diag16623] append threw ${record.phase}: ${(error as NodeJS.ErrnoException).code} ${String(error)}`)
       if (guard === undefined) return false
       // A failed append verifies the directory again before its one retry (#15784).
       try {
         await guard.forget(dir)
         return await attempt(line)
-      } catch {
+      } catch (error) {
+        console.error(`[diag16623] retry threw ${record.phase}: ${(error as NodeJS.ErrnoException).code} ${String(error)}`)
         return false
       }
     }
@@ -131,7 +134,7 @@ export function custodyLog(options: {
     destination: "store" as const,
   })
   // Recovery is opportunistic: it runs when the lock is free at once and is left to the next call otherwise.
-  const recover = () => withCustodyLock(path, () => recoverCustodyLog(path, now()), NO_WAIT).catch(() => undefined)
+  const recover = () => { const t0 = Date.now(); return withCustodyLock(path, () => recoverCustodyLog(path, now()).then(() => console.error(`[diag16623] recover held ${Date.now()-t0}ms`)), NO_WAIT).catch((error) => { console.error(`[diag16623] recover threw ${(error as NodeJS.ErrnoException).code} ${String(error)}`) }) }
   return {
     // Each record has its own wait, starting when it is written (review 6067671766 N1, design lane direction): an
     // operation that runs longer than the wait still waits for its own terminal record.
