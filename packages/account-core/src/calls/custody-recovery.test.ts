@@ -143,7 +143,8 @@ describe("the custody log's recovery", () => {
         started: failures("started"),
         terminal: failures("terminal"),
       }
-      console.error(`[diag16623] round ${round} ${JSON.stringify(result)}`)
+      clearInterval(lagTimer)
+      console.error(`[diag16623] round ${round} lag=${Math.round(lag)} ${JSON.stringify(result)}`)
       expect(result).toEqual({
         expired: false,
         started: { unwritten: [], lostAfterWrite: [] },

@@ -134,12 +134,21 @@ export async function withCustodyLock<T>(
       holder = seen
       changed = now
     }
-    if (now - changed >= wait.patienceMs || now - started >= wait.capMs) return undefined
+    if (now - changed >= wait.patienceMs || now - started >= wait.capMs) {
+      if (wait.patienceMs > 0)
+        console.error(
+          `[diag16623] gave up sinceChange=${now - changed} sinceStart=${now - started} holder=${seen === undefined ? "none" : "set"}`,
+        )
+      return undefined
+    }
     await (clock?.sleep ?? delay)(RETRY_MS)
   }
+  const heldAt = performance.now()
   try {
     return await action()
   } finally {
     await drop(lockPath)
+    const held = performance.now() - heldAt
+    if (held > 300) console.error(`[diag16623] hold ${Math.round(held)}ms patience=${wait.patienceMs}`)
   }
 }

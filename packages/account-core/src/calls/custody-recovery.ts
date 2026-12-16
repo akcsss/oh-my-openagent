@@ -61,6 +61,11 @@ const expired = (record: CustodyRecord | undefined, now: number, closed: Readonl
 }
 
 export async function recoverCustodyLog(path: string, now: number): Promise<void> {
+  const t0 = performance.now()
+  const mark = (step: string) => {
+    const ms = performance.now() - t0
+    if (ms > 300) console.error(`[diag16623] recovery ${step} at ${Math.round(ms)}ms`)
+  }
   const text = await readFile(path, "utf8").catch(() => "")
   const lines = text.split("\n").filter(Boolean)
   const closed = new Set(
@@ -75,11 +80,14 @@ export async function recoverCustodyLog(path: string, now: number): Promise<void
     await writeFile(staging, kept.map((line) => `${line}\n`).join(""), { mode: 0o600 })
     await rename(staging, path)
   }
+  mark("pruned")
   const records = kept.map(parse).filter((record) => record !== undefined)
   const ended = new Set(records.filter((record) => record.phase === "terminal").map((record) => record.operation_id))
   const open = records.filter((record) => record.phase === "started" && !ended.has(record.operation_id))
   const own = await processScope()
+  mark("scope")
   const causes = await Promise.all(open.map((record) => interruption(record, now, own)))
+  mark(`probed ${open.length}`)
   const closings = open.flatMap<CustodyRecord>((record, index) => {
     const cause = causes[index]
     if (cause === undefined) return []
@@ -98,4 +106,5 @@ export async function recoverCustodyLog(path: string, now: number): Promise<void
     ]
   })
   if (closings.length > 0) await appendFile(path, closings.map((record) => `${JSON.stringify(record)}\n`).join(""))
+  mark("closed")
 }
