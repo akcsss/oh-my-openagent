@@ -118,10 +118,9 @@ describe("the custody log's recovery", () => {
 
   // #16623: a record the writer was told is unwritten (the call answers auditUnavailable) and a record that was written
   // and later disappeared (a prune losing it) are different defects, so each caller's record is judged on both counts.
-  test("#given a record past retention and twenty calls from twenty logs at once #then every record is written and the prune loses none of them", async () => {
-    // TEMPORARY (#16623 diagnosis): 25 rounds on Windows, reverted before merge.
-    const rounds: unknown[] = []
-    for (let round = 0; round < 25; round++) {
+  // TEMPORARY (#16623 diagnosis): 80 cases on Windows, reverted before merge.
+  for (let round = 0; round < 80; round++)
+    test(`#given a record past retention and twenty calls from twenty logs at once #then every record is written and the prune loses none of them (round ${round})`, async () => {
       const home = await temporaryHome()
       seed(home, [...closedLongAgo("op-expired")])
       const calls = await Promise.all(
@@ -139,33 +138,18 @@ describe("the custody log's recovery", () => {
         unwritten: calls.filter((call) => !call[phase]).map((call) => call.id),
         lostAfterWrite: calls.filter((call) => call[phase] && !present(call.id, phase)).map((call) => call.id),
       })
-      rounds.push({
+      const result = {
         expired: all.some((record) => record.operation_id === "op-expired"),
         started: failures("started"),
         terminal: failures("terminal"),
-      })
-      console.error(`[diag16623] round ${round} ${JSON.stringify(rounds.at(-1))}`)
-    }
-    expect(
-      rounds.find(
-        (round) =>
-          JSON.stringify(round) !==
-          JSON.stringify({
-            expired: false,
-            started: { unwritten: [], lostAfterWrite: [] },
-            terminal: { unwritten: [], lostAfterWrite: [] },
-          }),
-      ) ?? {
+      }
+      console.error(`[diag16623] round ${round} ${JSON.stringify(result)}`)
+      expect(result).toEqual({
         expired: false,
         started: { unwritten: [], lostAfterWrite: [] },
         terminal: { unwritten: [], lostAfterWrite: [] },
-      },
-    ).toEqual({
-      expired: false,
-      started: { unwritten: [], lostAfterWrite: [] },
-      terminal: { unwritten: [], lostAfterWrite: [] },
+      })
     })
-  })
 
   test("#given lines that do not parse, are not objects or are spaced their own way #when a prune runs #then each is kept byte for byte, and a null line does not stop recovery", async () => {
     const home = await temporaryHome()
