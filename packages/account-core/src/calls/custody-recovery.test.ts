@@ -123,6 +123,13 @@ describe("the custody log's recovery", () => {
     test(`#given a record past retention and twenty calls from twenty logs at once #then every record is written and the prune loses none of them (round ${round})`, async () => {
       const home = await temporaryHome()
       seed(home, [...closedLongAgo("op-expired")])
+      let lag = 0
+      let tick = performance.now()
+      const lagTimer = setInterval(() => {
+        const at = performance.now()
+        lag = Math.max(lag, at - tick - 20)
+        tick = at
+      }, 20)
       const calls = await Promise.all(
         Array.from({ length: 20 }, async (_, index) => {
           const operation = await custodyLog({ home, principal: { kind: "script", id: String(index) } }).begin(
