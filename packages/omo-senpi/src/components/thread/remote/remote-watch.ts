@@ -55,6 +55,7 @@ class SessionWatch {
   #sawStatusRecord = false
   readonly #settled: string[] = []
   readonly #queue = new WatchQueue((item) => this.#process(item))
+  #pendingEnd: "queued" | "backoff" | undefined
   #lostReported = false
   #leftReason: "session_closed" | "session_replaced" | undefined
   #done = false
@@ -110,7 +111,9 @@ class SessionWatch {
     this.#unsubscribe = held.session.attached.onEvent((event) => this.#accept(event, replaying))
     replaying = false
     void held.session.attached.detached.then((reason) => {
-      if (this.#held === held) this.#queue.push({ kind: "ended", reason })
+      if (this.#held !== held) return
+      this.#pendingEnd = "queued"
+      this.#queue.push({ kind: "ended", reason })
     })
   }
 
@@ -188,16 +191,25 @@ class SessionWatch {
 
   async #resync(restarted: boolean): Promise<void> {
     const outcome = await this.#resyncOnce(restarted)
-    if (outcome !== "done") await this.#reattach(outcome.reason, restarted, true)
+    if (outcome !== "done" && this.#retryRead()) await this.#reattach(outcome.reason, restarted, true)
+  }
+
+  // An end queued during a read owns recovery. Re-holding here would let that end release the replacement.
+  #retryRead(): boolean {
+    if (this.#done) return false
+    if (this.#pendingEnd === undefined) return true
+    this.#pendingEnd = "backoff"
+    return false
   }
 
   // One fresh read and its report. A read the device refused for any reason but the session being gone is handed back:
   // the caller retries it under the same backoff as a failed attach (the attach itself may be fine and re-hold at once).
   async #resyncOnce(restarted: boolean): Promise<"done" | { readonly reason: string }> {
+    if (this.#pendingEnd !== undefined) return "done"
     const read = await this.#readState()
     if (this.#done) return "done"
     if (read.kind !== "ok") {
-      if (!SESSION_GONE.has(read.reason)) return { reason: read.reason }
+      if (this.#pendingEnd !== undefined || !SESSION_GONE.has(read.reason)) return { reason: read.reason }
       if (restarted) this.#finish(this.#leftReason ?? "session_closed")
       else await this.#relocate("session_closed")
       return "done"
@@ -219,11 +231,13 @@ class SessionWatch {
   }
 
   async #onAttachEnded(reason: string): Promise<void> {
+    const waitFirst = this.#pendingEnd === "backoff"
+    this.#pendingEnd = undefined
     this.#release()
     if (ACCESS_ENDED.has(reason)) return this.#finish(`access:${reason}`)
     if (SESSION_LEFT.has(reason))
       return await this.#relocate(reason === "session_replaced" ? "session_replaced" : "session_closed")
-    await this.#reattach(reason)
+    await this.#reattach(reason, false, waitFirst)
   }
 
   // The engine let the session go (a restart relists it under a new key, or it really closed): find it again by its
@@ -276,7 +290,7 @@ class SessionWatch {
         continue
       }
       const outcome = await this.#resyncOnce(restarted)
-      if (outcome === "done") return
+      if (outcome === "done" || !this.#retryRead()) return
       this.#release()
       this.#reportLost(outcome.reason)
       await backOff()
