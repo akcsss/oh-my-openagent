@@ -323,6 +323,48 @@ describe("watch v2 (#12719): a remote session followed across drops, restarts an
     expect([seen.log, device.attaches]).toEqual([["resync running -> idle settled=[7] restarted"], ["s1", "s1-after"]])
   })
 
+  test.each([{ gone: false }, { gone: true }])(
+    "#given a session relocated after session_replaced #when its first read fails during a transient detach (gone=$gone) #then the restart survives until the next read",
+    async ({ gone }) => {
+      let reads = 0
+      const device = fakeDevice(
+        { state: IDLE, failures: 1 },
+        {
+          onStateRead: () => {
+            reads++
+            if (reads === 1) device.current().end("peer_detached")
+            if (reads === 2 && gone) {
+              delete device.locate.key
+              throw new LocalApiError("session_not_found", "replacement gone")
+            }
+          },
+        },
+      )
+      device.locate.key = "s1-after"
+      const seen = recorder()
+      const delays: number[] = []
+      const watch = await watching(portOver(device, undefined, delays), seen.handlers, false)
+
+      device.current().end("session_replaced")
+      if (gone) {
+        expect(await watch.ended).toBe("session_replaced")
+        expect(seen.log).toEqual(["lost peer_detached"])
+      } else {
+        await seen.until(2)
+        device.snapshot(2)
+        await seen.until(3)
+        watch.stop()
+        expect(seen.log).toEqual([
+          "lost peer_detached",
+          "resync - -> idle settled=[] restarted",
+          "resync idle -> idle settled=[]",
+        ])
+      }
+      expect(device.attaches).toEqual(["s1", "s1-after", "s1-after"])
+      expect(delays).toEqual([1_000])
+    },
+  )
+
   test.each([
     { reason: "peer_detached", retry: false, loss: "lost peer_detached" },
     { reason: "peer_detached", retry: true, loss: "lost closed" },
