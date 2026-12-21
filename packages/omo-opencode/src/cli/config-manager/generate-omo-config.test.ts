@@ -181,7 +181,7 @@ describe("generateOmoConfig - model fallback system", () => {
         variant: "medium",
       },
     ])
-    expect(categories.deep.model).toBe("anthropic/claude-opus-5-5")
+    expect(categories.deep.model).toBe("openai/gpt-6.3-astra")
     expect(categories.deep.variant).toBe("medium")
     expect(categories.deep.fallback_models).toBeUndefined()
   })

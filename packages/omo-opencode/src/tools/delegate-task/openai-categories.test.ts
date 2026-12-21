@@ -30,14 +30,14 @@ describe("deep prompt append resolver", () => {
 })
 
 describe("OPENAI_CATEGORIES deep", () => {
-  test("deep runs Opus at medium and keeps the GPT prompt resolver for explicit overrides", () => {
+  test("deep runs the latest Astra at medium, gates on it alone and exposes its resolver", () => {
     //#given
     const deep = OPENAI_CATEGORIES.find((c) => c.name === "deep")
     const highCat = OPENAI_CATEGORIES.find((c) => c.name === "unspecified-high")
 
     //#then
-    expect(deep?.config).toEqual({ model: "anthropic/claude-opus-5-5", variant: "medium" })
-    expect(deep?.requiresModel).toBeUndefined()
+    expect(deep?.config).toEqual({ model: "openai/gpt-6.3-astra", variant: "medium" })
+    expect(deep?.requiresModel).toEqual(["gpt-6.3-astra"])
     expect(deep?.resolvePromptAppend).toBe(resolveDeepCategoryPromptAppend)
     expect(OPENAI_CATEGORIES.some((c) => c.name === "deep-low" || c.name === "deep-high")).toBe(false)
     expect(highCat?.config).toEqual({ model: "anthropic/claude-opus-5-5", variant: "medium" })

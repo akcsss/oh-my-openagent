@@ -76,15 +76,19 @@ const UNSPECIFIED_HIGH_CATEGORY_CALLER_GUIDANCE = `<Selection_Gate>Use only when
 
 const DEEP_CATEGORY_CALLER_GUIDANCE = `<Selection_Gate>Route here when the goal is one autonomous change whose mechanism must be understood before it is edited; when unsure, choose unspecified-low instead.</Selection_Gate>`
 
+// Deep requires an exact model match (#14155).
+const GPT_ASTRA_GATE_MODELS = [LATEST_MODEL_BY_FAMILY.gptAstra] as const
+
 export const OPENAI_CATEGORIES: BuiltinCategoryDefinition[] = [
   {
     name: "deep",
-    config: { model: `anthropic/${LATEST_MODEL_BY_FAMILY.claudeOpus}`, variant: "medium" },
+    config: { model: `openai/${LATEST_MODEL_BY_FAMILY.gptAstra}`, variant: "medium" },
     description:
       "Deep lane for one goal and one deliverable that needs its mechanism traced before it changes. Multiple goals fan out as parallel calls.",
     callerGuidance: DEEP_CATEGORY_CALLER_GUIDANCE,
     promptAppend: DEEP_CATEGORY_PROMPT_APPEND,
     resolvePromptAppend: resolveDeepCategoryPromptAppend,
+    requiresModel: GPT_ASTRA_GATE_MODELS,
   },
   {
     name: "quick",

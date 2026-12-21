@@ -188,7 +188,7 @@ describe("resolveVariantForModel", () => {
         sisyphus: { reasoning: "high", variant: "low" },
       },
     } as OhMyOpenCodeConfig
-    const model = { providerID: "openai", modelID: "gpt-6.3-astra" }
+    const model = { providerID: "anthropic", modelID: "claude-opus-5-5" }
 
     // when
     const variant = resolveVariantForModel(config, "sisyphus", model)
@@ -279,7 +279,7 @@ describe("resolveVariantForModel", () => {
         deep: { reasoning: "high" },
       },
     })
-    const model = { providerID: "anthropic", modelID: "claude-opus-5-5" }
+    const model = { providerID: "openai", modelID: "gpt-6.3-astra" }
 
     // when
     const variant = resolveVariantForModel(config, "custom-agent", model)
@@ -295,7 +295,7 @@ describe("resolveVariantForModel", () => {
         "custom-agent": { category: "deep" },
       },
     })
-    const model = { providerID: "anthropic", modelID: "claude-opus-5-5" }
+    const model = { providerID: "openai", modelID: "gpt-6.3-astra" }
 
     // when
     const variant = resolveVariantForModel(config, "custom-agent", model)

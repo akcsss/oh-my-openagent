@@ -36,7 +36,7 @@ function executorContext(userCategories: ExecutorContext["userCategories"] = und
 }
 
 describe("builtin category availability", () => {
-  test("deep does not fall back to the system default when no Opus lane is available", () => {
+  test("deep stays closed when the system default is the only available model", () => {
     expect(
       resolveCategoryConfig("deep", {
         systemDefaultModel: SYSTEM_DEFAULT_MODEL,
@@ -45,8 +45,8 @@ describe("builtin category availability", () => {
     ).toBeNull()
   })
 
-  test("deep reports its missing Opus lane instead of running on the system default", async () => {
-    stubProviderCache({ openai: ["gpt-6-sol", "gpt-5.6-sol"] })
+  test("deep reports its missing gate model instead of running on the system default", async () => {
+    stubProviderCache({ openai: ["gpt-6-sol", "gpt-5.6-sol", "gpt-6-astra"] })
 
     const result = await resolveCategoryExecution(
       { category: "deep" },
@@ -56,7 +56,7 @@ describe("builtin category availability", () => {
     )
 
     expect(result.actualModel).toBeUndefined()
-    expect(result.error).toContain("none of its fallback-chain models (claude-opus-5-5) is available")
+    expect(result.error).toContain('Category "deep" requires model "gpt-6.3-astra"')
     expect(result.error).not.toContain(SYSTEM_DEFAULT_MODEL)
   })
 
@@ -106,12 +106,12 @@ describe("retired category requests", () => {
     ["artistry", "anthropic/claude-fable-5-2"],
     ["writing", "anthropic/claude-sonnet-5-5"],
     ["git", "openai/gpt-6-luna-fast"],
-    ["ultrabrain", "anthropic/claude-opus-5-5"],
+    ["ultrabrain", "openai/gpt-6.3-astra"],
   ] as const) {
     test(`${category} delegates through its replacement without becoming a builtin`, async () => {
       stubProviderCache({
         anthropic: ["claude-fable-5-2", "claude-sonnet-5-5", "claude-opus-5-5"],
-        openai: ["gpt-6-luna-fast"],
+        openai: ["gpt-6-luna-fast", "gpt-6.3-astra"],
       })
 
       expect(resolveCategoryConfig(category, {})).toBeNull()
