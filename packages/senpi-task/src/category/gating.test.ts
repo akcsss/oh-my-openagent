@@ -118,26 +118,71 @@ describe("category activation gating", () => {
     })
   })
 
-  describe("#given deep Opus fallback policy", () => {
-    test("Astra-only and Sol-only registries never open deep", () => {
-      for (const offered of [model("openai", "gpt-6.3-astra"), model("openai", "gpt-6.2-sol")]) {
-        const result = resolveCategory("deep", {}, registry([offered]))
-        expect(result.kind).toBe("model_unavailable")
-      }
+  describe("#given deep gated on exact Astra models", () => {
+    test("#when the registry offers only cross-family models #then deep is unavailable and never falls back", () => {
+      // given
+      const models = registry(MODELS_THE_PRE_GATING_CHAINS_WOULD_HAVE_ACCEPTED)
+
+      // when
+      const result = resolveCategory("deep", {}, models)
+
+      // then
+      expect(result.kind).toBe("model_unavailable")
+      if (result.kind !== "model_unavailable") throw new Error("Expected model_unavailable")
+      expect(result.attemptedModel).toBe("chatgpt-subscription/gpt-6.3-astra")
+      expect(result.availableCategories).not.toContain("deep")
     })
 
-    test("an Opus registry opens deep on Opus", () => {
-      const result = resolveCategory("deep", {}, registry([model("anthropic", "claude-opus-5-5")]))
+    test.each([
+      ["older Astra", model("openai", "gpt-6-astra")],
+      ["the Fast tier", model("chatgpt-subscription", "gpt-6.2-astra-fast")],
+      ["GPT-5.6 Sol", model("openai", "gpt-5.6-sol")],
+      ["GPT-6.2 Sol", model("chatgpt-subscription", "gpt-6.2-sol")],
+      ["Copilot's GPT-6 Astra", model("github-copilot", "gpt-6-astra")],
+      ["Copilot's GPT-6.2 Astra", model("github-copilot", "gpt-6.2-astra")],
+    ])("#when the registry offers only %s #then deep is unavailable", (_label, offered) => {
+      // given
+      const models = registry([offered])
+
+      // when
+      const result = resolveCategory("deep", {}, models)
+
+      // then
+      expect(result.kind).toBe("model_unavailable")
+      expect(result.availableCategories).not.toContain("deep")
+    })
+
+    test("#when the registry offers gpt-6.2-astra alone #then deep resolves at medium", () => {
+      // given
+      const models = registry([model("openai", "gpt-6.2-astra")])
+
+      // when
+      const result = resolveCategory("deep", {}, models)
+
+      // then
+      expect(result.kind).toBe("resolved")
+      if (result.kind !== "resolved") throw new Error("Expected resolved")
+      expect(result.spec.provider).toBe("openai")
+      expect(result.spec.modelId).toBe("gpt-6.2-astra")
+      expect(result.spec.variant).toBe("medium")
+      expect(result.availableCategories).toContain("deep")
+    })
+
+    test("#when the registry offers gpt-6.2-sol alone #then deep stays unavailable", () => {
+      expect(resolveCategory("deep", {}, registry([model("openai", "gpt-6.2-sol")])).kind).toBe("model_unavailable")
+    })
+
+    test("#when the gate model is absent but omo.json configures the category #then the explicit entry bypasses the gate", () => {
+      // given
+      const models = registry([model("anthropic", "claude-opus-5-5")])
+
+      // when
+      const result = resolveCategory("deep", { categories: { deep: { model: "anthropic/claude-opus-5-5" } } }, models)
+
+      // then
       expect(result.kind).toBe("resolved")
       if (result.kind !== "resolved") throw new Error("Expected resolved")
       expect(result.spec.modelId).toBe("claude-opus-5-5")
-    })
-
-    test("an explicit user model remains allowed", () => {
-      const result = resolveCategory("deep", { categories: { deep: { model: "anthropic/claude-opus-4-7" } } }, registry([model("anthropic", "claude-opus-4-7")]))
-      expect(result.kind).toBe("resolved")
-      if (result.kind !== "resolved") throw new Error("Expected resolved")
-      expect(result.modelSelection.source).toBe("user")
     })
   })
 
