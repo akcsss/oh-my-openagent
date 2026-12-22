@@ -1,0 +1,37 @@
+name: diag 17713 same test
+on:
+  push:
+    branches: [diag/17713-same-test]
+permissions:
+  contents: read
+jobs:
+  same:
+    name: ${{ matrix.at.label }} ${{ matrix.copy }}
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3]
+        at:
+          - { label: pin8, ref: 62a83a095475fd6c814154d674252a6b58a0f426 }
+          - { label: dev, ref: 19032fcf4dc71d0ff491b09fb31df79db7015199 }
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ matrix.at.ref }}", persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: "24" }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with: { bun-version: "1.5.0" }
+      - run: bun install --frozen-lockfile
+      - name: the test file alone, five times
+        shell: pwsh
+        run: |
+          foreach ($i in 1..5) { bun test --timeout 30000 ./script/compiled-engine-identity.test.ts 2>&1 | Select-String -Pattern 'compiled omob build' | ForEach-Object { "ALONE $i $_" } }
+          exit 0
+      - name: the shard that failed
+        shell: pwsh
+        run: |
+          bun --config=bunfig.win2.parallel.windows.toml test --parallel ./script ./packages/senpi-task > shard.txt 2>&1
+          Get-Content shard.txt | Select-String -Pattern 'compiled omob build|^ *[0-9]+ (pass|fail)$|^Ran |^\(fail\)' | ForEach-Object { "SHARD $_" }
+          exit 0
