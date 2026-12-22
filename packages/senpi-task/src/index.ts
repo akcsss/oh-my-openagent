@@ -464,6 +464,7 @@ export type {
 } from "./completion"
 export {
   AgentLimitReached,
+  composeHostTaskLifecycle,
   createTaskLifecycle,
   getLifecycleDetachedRevivalRollback,
   getLifecycleReattachPorts,
@@ -478,6 +479,8 @@ export type {
   DestroyCause,
   DetachedRevivalRollbackResult,
   HostEndpointPort,
+  HostTaskLifecycleComposition,
+  HostTaskLifecycleCompositionInput,
   LifecycleDeps,
   LifecycleReattachPorts,
   ProcessSignaller,
