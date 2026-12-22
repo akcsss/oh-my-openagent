@@ -1,0 +1,155 @@
+name: Temporary Issue 17468 Dual-OS 50x Verification
+
+on:
+  push:
+    branches:
+      - tmp/verify-17468-50x-dual-os
+
+permissions:
+  contents: read
+
+env:
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "1"
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "60"
+  npm_config_fetch_timeout: "60000"
+  npm_config_fetch_retries: "3"
+
+jobs:
+  verify-50x:
+    name: 50x repeat + RED-to-GREEN (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.5.0"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-1.5.0-${{ hashFiles('bun.lock') }}
+
+      - name: Install dependencies
+        id: install
+        run: |
+          bun install --frozen-lockfile
+          bun run script/remove-stale-self-package-tests.ts
+
+      - name: Record runner and commit metadata
+        run: |
+          echo "HEAD=$(git rev-parse HEAD)"
+          echo "FIX_COMMIT=$(git rev-parse HEAD~1)"
+          echo "RUNNER_NAME=${RUNNER_NAME:-unknown}"
+          echo "RUNNER_OS=${RUNNER_OS:-unknown}"
+          echo "RUNNER_ARCH=${RUNNER_ARCH:-unknown}"
+          uname -a
+          echo "BUN_VERSION=$(bun --version)"
+          git diff --stat HEAD~1..HEAD
+
+      - name: Run new deterministic RED-to-GREEN and contract suites
+        id: deterministic-red-green
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          bun --config=bunfig.win2.parallel.rest.toml test --timeout 45000 \
+            packages/senpi-task/src/runners/rpc-host/real-host-recovery-world-contract.test.ts \
+            packages/senpi-task/src/runners/rpc-host-cancel-late-confirmation.test.ts \
+            packages/senpi-task/src/lifecycle/host-session-end-same-generation.real-host.test.ts \
+            packages/senpi-task/src/lifecycle/host-session-end-same-generation.test.ts \
+            packages/senpi-task/src/lifecycle/host-session-cancel-driver.test.ts
+
+      - name: Run 3 cancel-recovery test files 50 times (set +e, no retry)
+        id: repeat
+        timeout-minutes: 45
+        shell: bash
+        run: |
+          set +e
+          set -u
+          ARTIFACT_ROOT="$RUNNER_TEMP/issue-17468-50x-${RUNNER_OS}"
+          JUNIT_DIR="$ARTIFACT_ROOT/junit"
+          LOG_DIR="$ARTIFACT_ROOT/logs"
+          mkdir -p "$JUNIT_DIR" "$LOG_DIR"
+
+          completed_iters=0
+          failed_count=0
+          failed_iters=""
+
+          for i in $(seq 1 50); do
+            pad=$(printf '%02d' "$i")
+            junit_file="$JUNIT_DIR/iter-${pad}.xml"
+            log_file="$LOG_DIR/iter-${pad}.log"
+            echo "=== Iteration ${i}/50 (${RUNNER_OS}) ==="
+            bun --config=bunfig.win2.parallel.rest.toml test --timeout 20000 \
+              packages/senpi-task/src/runners/rpc-host-cancel-crash.test.ts \
+              packages/senpi-task/src/runners/rpc-host-cancel-pending.test.ts \
+              packages/senpi-task/src/runners/rpc-host-cancel-during-recovery.test.ts \
+              --reporter=junit \
+              --reporter-outfile="$junit_file" \
+              > "$log_file" 2>&1
+            rc=$?
+            cat "$log_file"
+            completed_iters=$((completed_iters + 1))
+            if [ "$rc" -ne 0 ]; then
+              echo "Iteration ${i} FAILED (exit code ${rc})"
+              failed_count=$((failed_count + 1))
+              failed_iters="${failed_iters} ${i}(rc=${rc})"
+            elif [ ! -s "$junit_file" ]; then
+              echo "Iteration ${i} FAILED (missing or empty JUnit file)"
+              failed_count=$((failed_count + 1))
+              failed_iters="${failed_iters} ${i}(missing_junit)"
+            fi
+          done
+
+          # Strictly verify 50 JUnit files, 650 tests, failures=0, skipped=0 from XML!
+          bun -e '
+            import { readdirSync, readFileSync } from "node:fs";
+            import { join } from "node:path";
+            const dir = process.argv[1];
+            const files = readdirSync(dir).filter((f) => f.endsWith(".xml")).sort();
+            let tests = 0, failures = 0, skipped = 0;
+            for (const f of files) {
+              const xml = readFileSync(join(dir, f), "utf8");
+              const m = xml.match(/<testsuites\s+([^>]+)>/);
+              if (!m) { console.error("Missing <testsuites> in", f); process.exit(1); }
+              const attrs = Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map((x) => [x[1], x[2]]));
+              tests += Number(attrs.tests || 0);
+              failures += Number(attrs.failures || 0);
+              skipped += Number(attrs.skipped || 0);
+            }
+            console.log(`JUNIT_SUMMARY files=${files.length} tests=${tests} failures=${failures} skipped=${skipped}`);
+            if (files.length !== 50 || tests !== 650 || failures !== 0 || skipped !== 0) process.exit(1);
+          ' "$JUNIT_DIR"
+          xml_rc=$?
+
+          echo "COMPLETED_ITERS=$completed_iters"
+          echo "FAILED_COUNT=$failed_count"
+          if [ "$failed_count" -gt 0 ]; then
+            echo "FAILED_ITERATIONS=${failed_iters# }"
+            exit 1
+          fi
+          if [ "$xml_rc" -ne 0 ]; then
+            echo "JUnit verification gate failed (exit code $xml_rc)"
+            exit 1
+          fi
+
+      - name: Upload 50x JUnit and log artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: issue-17468-fix-50x-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/issue-17468-50x-${{ runner.os }}
+          if-no-files-found: error
+          overwrite: false

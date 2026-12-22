@@ -200,7 +200,7 @@ export async function startRealHostRecoveryWorld(
       return taskId
     },
     dispose: async () => {
-      lifecycle.dispose()
+      lifecycle.dispose?.()
       providers.release()
       try {
         manager.workpools.dispose()

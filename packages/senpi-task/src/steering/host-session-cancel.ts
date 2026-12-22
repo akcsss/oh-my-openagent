@@ -236,8 +236,5 @@ async function firstEnd(
       () => undefined,
     )
   })
-  return await Promise.race([
-    handleConfirmed,
-    freshEnd.then((end): FirstEndResult => ({ end, pendingHandle })),
-  ])
+  return await Promise.race([handleConfirmed, freshEnd.then((end): FirstEndResult => ({ end, pendingHandle }))])
 }

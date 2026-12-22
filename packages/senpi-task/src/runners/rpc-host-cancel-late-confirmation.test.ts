@@ -18,9 +18,7 @@ const worlds: RealHostRecoveryWorld[] = []
 function within<T>(work: Promise<T>, what: string, ms = 15_000): Promise<T> {
   return Promise.race([
     work,
-    new Promise<never>((_resolve, reject) =>
-      setTimeout(() => reject(new Error(`waited ${ms} ms for ${what}`)), ms),
-    ),
+    new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error(`waited ${ms} ms for ${what}`)), ms)),
   ])
 }
 

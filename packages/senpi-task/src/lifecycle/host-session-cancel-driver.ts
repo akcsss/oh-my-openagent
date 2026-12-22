@@ -47,10 +47,7 @@ async function runDriver(context: LifecycleContext, record: TaskRecord, sink: Ho
     let end: HostSessionEnd =
       existing === undefined
         ? NOT_STARTED
-        : await Promise.race([
-            existing.catch(() => NOT_STARTED),
-            lateConfirmed.promise.then(() => LATE_ENDED),
-          ])
+        : await Promise.race([existing.catch(() => NOT_STARTED), lateConfirmed.promise.then(() => LATE_ENDED)])
     if (end.kind === "pending") watchPending(end.settled)
     for (const backoffMs of context.hostRetry.deferredRetryBackoffMs) {
       if (!stillOurs()) return
@@ -63,10 +60,7 @@ async function runDriver(context: LifecycleContext, record: TaskRecord, sink: Ho
       await wait
       if (!stillOurs()) return
       if (confirmedLate) return await sink.ended()
-      end = await Promise.race([
-        endOnce(context, record, sink.active),
-        lateConfirmed.promise.then(() => LATE_ENDED),
-      ])
+      end = await Promise.race([endOnce(context, record, sink.active), lateConfirmed.promise.then(() => LATE_ENDED)])
       if (end.kind === "pending") watchPending(end.settled)
     }
     if (!stillOurs()) return

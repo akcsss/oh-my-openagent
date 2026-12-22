@@ -7,7 +7,10 @@ import { NO_HOST_ENDPOINT } from "../../lifecycle/host-session"
 import { cleanupProjects, settings, tempStore } from "../../lifecycle/__fixtures__/lifecycle-fakes"
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../../..")
-const TEST_WORLD_PATH = resolve(REPO_ROOT, "packages/senpi-task/src/runners/rpc-host/__fixtures__/real-host-recovery-world.ts")
+const TEST_WORLD_PATH = resolve(
+  REPO_ROOT,
+  "packages/senpi-task/src/runners/rpc-host/__fixtures__/real-host-recovery-world.ts",
+)
 const ENGINE_WIRING_PATH = resolve(REPO_ROOT, "packages/omo-senpi/src/components/task/engine-host-wiring.ts")
 const ENGINE_PATH = resolve(REPO_ROOT, "packages/omo-senpi/src/components/task/engine.ts")
 
@@ -48,7 +51,7 @@ describe("real-host-recovery-world shares the product engine lifecycle compositi
       expect(typeof destruction.hostSessionCancel?.end).toBe("function")
       expect(typeof destruction.hostSessionCancel?.drive).toBe("function")
     } finally {
-      lifecycle.dispose()
+      lifecycle.dispose?.()
     }
   })
 })
