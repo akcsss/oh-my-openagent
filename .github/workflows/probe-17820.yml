@@ -1,0 +1,48 @@
+name: probe 17820 lost work, fault and cure
+on:
+  push:
+    branches: [probe/17821-mac-win]
+permissions:
+  contents: read
+jobs:
+  proof:
+    name: ${{ matrix.os }}, ${{ matrix.code }} code
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        code: [new]
+    env:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.5.0"
+      - name: Take the isolation code of dev
+        if: matrix.code == 'old'
+        shell: bash
+        run: |
+          git fetch -q --depth=1 origin 7f08a5e7129874d58d9da7bb4c0321f94fa50b28
+          git rm -rq --cached packages/isolation-core/src packages/senpi-task/src
+          rm -rf packages/isolation-core/src packages/senpi-task/src
+          git checkout FETCH_HEAD -- packages/isolation-core/src packages/senpi-task/src
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run build:senpi-plugin
+      - name: Applied, nested and only-copy scenarios in the real engine
+        shell: bash
+        run: |
+          bin="$PWD/node_modules/.bin/senpi"; [ "$RUNNER_OS" = Windows ] && bin="$(cygpath -w "$bin.exe")"
+          set +e
+          node packages/omo-senpi/scripts/qa/isolation-e2e.mjs --senpi-cli "$bin" --only applied,nested,only-copy
+          code=$?
+          echo "PROOF ${{ matrix.os }} ${{ matrix.code }} exit $code"
+          # The old code has to show the fault, the new code has to pass.
+          if [ "${{ matrix.code }}" = old ]; then [ "$code" -eq 1 ]; else [ "$code" -eq 0 ]; fi
